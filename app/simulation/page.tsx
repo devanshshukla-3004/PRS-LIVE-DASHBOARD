@@ -8,7 +8,7 @@ type Scenario = "normal" | "low-pressure" | "high-temperature" | "combined" | "c
 const presets: Record<Exclude<Scenario, "custom">, { label: string; pressure: number; temperature: number; vibration: number; description: string }> = {
   normal: { label: "Normal condition", pressure: 32, temperature: 30, vibration: 120, description: "All simulated values are within the example operating bands." },
   "low-pressure": { label: "Low pressure", pressure: 22, temperature: 32, vibration: 180, description: "Pressure is below the illustrative 26 PSI warning threshold." },
-  "high-temperature": { label: "High temperature", pressure: 32, temperature:  fifty(), vibration: 190, description: "Temperature is above the illustrative 45 °C warning threshold." },
+  "high-temperature": { label: "High temperature", pressure: 32, temperature: 50, vibration: 190, description: "Temperature is above the illustrative 45 °C warning threshold." },
   combined: { label: "Combined abnormal", pressure: 21, temperature: 52, vibration: 420, description: "Low pressure and high temperature are shown together for a combined alert." },
 };
 
