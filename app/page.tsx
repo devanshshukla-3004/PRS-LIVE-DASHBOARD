@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, AlertTriangle, BatteryCharging, Clock3, Gauge, MapPin, Radio, ShieldCheck, Thermometer, Wifi, WifiOff, Zap } from "lucide-react";
+import { Activity, AlertTriangle, BatteryCharging, BellRing, BellOff, Volume2, VolumeX, Clock3, Gauge, MapPin, Radio, ShieldCheck, Thermometer, Wifi, WifiOff, Zap } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 type HistoryPoint = {
@@ -69,6 +69,9 @@ export default function Home() {
   const [incidentCounts, setIncidentCounts] = useState({ total: 0, active: 0, resolved: 0, interrupted: 0 });
   const [incidentError, setIncidentError] = useState("");
   const [eventNotice, setEventNotice] = useState("");
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [alertAcknowledged, setAlertAcknowledged] = useState(false);
+  const audioRef = useRef<AudioContext | null>(null);
   const lastEventState = useRef<boolean | null>(null);
   useEffect(() => {
     let active = true;
@@ -155,15 +158,60 @@ export default function Home() {
   const avgScore = chartData.length
     ? Math.round(chartData.reduce((sum, point) => sum + point.vibrationScore, 0) / chartData.length)
     : null;
+  const liveEventActive = Boolean(fresh && telemetry?.mpu.eventActive);
+  const alertTone = liveEventActive ? "warning" : deviceOnline ? "normal" : "system";
+  const alertTitle = liveEventActive ? "Experimental vibration event active" : deviceOnline ? "No active device alert" : "Device connection needs attention";
+  const alertDescription = liveEventActive
+    ? "The ESP8266 firmware has raised its vibration event flag. Review the live readings and incident record; this is not confirmation of a puncture."
+    : deviceOnline ? "Live telemetry is current and the firmware reports no active vibration event."
+    : "No fresh authenticated telemetry is available. Check device power, Wi-Fi and the telemetry connection.";
 
   useEffect(() => {
     if (!fresh || !telemetry) return;
     const current = telemetry.mpu.eventActive;
-    if (lastEventState.current === false && current) setEventNotice("High vibration event started. Incident logging is active.");
-    if (lastEventState.current === true && !current) setEventNotice("Vibration event ended. End location and readings have been saved.");
-    if (lastEventState.current === null && current) setEventNotice("A vibration event is currently active.");
+    if (lastEventState.current === false && current) {
+      setEventNotice("High vibration event started. Incident logging is active.");
+      setAlertAcknowledged(false);
+      if (soundEnabled && audioRef.current) {
+        const ctx = audioRef.current;
+        const oscillator = ctx.createOscillator();
+        const gain = ctx.createGain();
+        oscillator.type = "sine"; oscillator.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.32);
+        oscillator.connect(gain); gain.connect(ctx.destination);
+        oscillator.start(); oscillator.stop(ctx.currentTime + 0.34);
+      }
+    }
+    if (lastEventState.current === true && !current) {
+      setEventNotice("Vibration event ended. End location and readings have been saved.");
+      setAlertAcknowledged(false);
+    }
+    if (lastEventState.current === null && current) {
+      setEventNotice("A vibration event is currently active.");
+      setAlertAcknowledged(false);
+    }
     lastEventState.current = current;
-  }, [fresh, telemetry?.mpu.eventActive]);
+  }, [fresh, telemetry?.mpu.eventActive, soundEnabled]);
+
+  const toggleAlertSound = async () => {
+    if (soundEnabled) { setSoundEnabled(false); return; }
+    try {
+      const context = new window.AudioContext();
+      await context.resume();
+      audioRef.current = context;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine"; oscillator.frequency.value = 660;
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.12, context.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.2);
+      oscillator.connect(gain); gain.connect(context.destination);
+      oscillator.start(); oscillator.stop(context.currentTime + 0.22);
+      setSoundEnabled(true);
+    } catch { setSoundEnabled(false); }
+  };
 
   return <main className="min-h-screen">
     <header className="border-b border-white/10 bg-[#090e15]/90 backdrop-blur-xl">
@@ -195,6 +243,21 @@ export default function Home() {
           <p className="mt-1 text-xs muted">{telemetry ? "Device " + telemetry.deviceId + " · Last packet " + lastPacket + " · " + packetAge + " seconds ago" : "Power the ESP8266 and ensure it is connected to Wi-Fi and sending authenticated telemetry."}</p>
           {snapshot?.error && <p className="mt-1 text-xs text-amber-200">{snapshot.error}</p>}
         </div>
+      </section>
+
+      <section id="prs-alert-center" className={"mb-6 overflow-hidden rounded-2xl border " + (alertTone === "warning" ? "border-amber-300/35 bg-amber-300/[.07]" : alertTone === "system" ? "border-red-300/25 bg-red-300/[.05]" : "border-emerald-300/20 bg-emerald-300/[.035]")}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[.08] px-5 py-4">
+          <div className="flex items-center gap-3"><span className={"grid h-10 w-10 place-items-center rounded-xl " + (alertTone === "warning" ? "bg-amber-300/10 text-amber-200" : alertTone === "system" ? "bg-red-300/10 text-red-200" : "bg-emerald-300/10 text-emerald-200")}><BellRing size={20}/></span><div><p className="text-[10px] font-bold tracking-[.2em] muted">PRS ALERT CENTER</p><h2 className="mt-1 text-base font-semibold">Driver awareness & system notifications</h2></div></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={toggleAlertSound} className="flex items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-xs text-slate-200 hover:border-cyan-200/30">{soundEnabled ? <Volume2 size={14}/> : <VolumeX size={14}/>} {soundEnabled ? "Sound enabled" : "Enable sound"}</button>
+            {liveEventActive && <button onClick={() => setAlertAcknowledged(true)} disabled={alertAcknowledged} className="rounded-lg border border-amber-200/20 bg-amber-200/10 px-3 py-2 text-xs text-amber-100 disabled:opacity-50">{alertAcknowledged ? "Acknowledged" : "Acknowledge alert"}</button>}
+          </div>
+        </div>
+        <div className="grid gap-4 p-5 md:grid-cols-[1fr_auto] md:items-center">
+          <div><div className="flex flex-wrap items-center gap-2"><span className={"rounded-full px-3 py-1 text-[9px] font-bold tracking-[.16em] " + (alertTone === "warning" ? "bg-amber-300/15 text-amber-100" : alertTone === "system" ? "bg-red-300/10 text-red-100" : "bg-emerald-300/10 text-emerald-100")}>{alertTone === "warning" ? "WARNING · LIVE EVENT" : alertTone === "system" ? "SYSTEM · CONNECTION" : "NORMAL · MONITORING"}</span><span className="text-[10px] muted">{telemetry?.deviceId ?? "PRS device"}</span></div><h3 className="mt-3 text-lg font-semibold">{alertTitle}</h3><p className="mt-1 max-w-3xl text-xs leading-5 muted">{alertDescription}</p>{liveEventActive && <p className="mt-2 text-[10px] text-amber-100/80">{alertAcknowledged ? "Operator acknowledged this alert." : "Operator acknowledgement pending."} {soundEnabled ? "Audible browser alert is armed for new event starts." : "Enable sound to hear a browser alert when a new event starts."}</p>}</div>
+          <div className="min-w-[150px] rounded-xl border border-white/10 bg-black/20 px-4 py-3"><p className="text-[9px] tracking-[.16em] muted">ALERT SOURCE</p><p className="mt-2 text-sm font-semibold">{liveEventActive ? "ESP8266 event flag" : deviceOnline ? "Live telemetry" : "Connection monitor"}</p><p className="mt-1 text-[10px] muted">{liveEventActive ? "Experimental vibration" : deviceOnline ? "3-second polling" : "15-second freshness limit"}</p></div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[.08] px-5 py-3 text-[10px] muted"><span>Live alerts only · no simulated inputs · no puncture diagnosis</span><span className="flex items-center gap-1">{soundEnabled ? <Volume2 size={12}/> : <BellOff size={12}/>} {soundEnabled ? "Browser sound on" : "Sound muted"}</span></div>
       </section>
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
