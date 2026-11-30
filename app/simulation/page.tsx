@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   Activity, ArrowLeft, ArrowRight, BatteryCharging, BellRing, CheckCircle2,
   CircleDot, Cloud, Gauge, MapPin, Radio, RotateCcw, ShieldAlert,
-  Thermometer, TriangleAlert, Waves, Wifi, Zap, Cpu, GaugeCircle
+  Thermometer, TriangleAlert, Waves, Wifi, Zap, Cpu, GaugeCircle, Info
 } from "lucide-react";
 
 type Scenario = "normal" | "low-pressure" | "high-temperature" | "high-vibration" | "combined" | "custom";
