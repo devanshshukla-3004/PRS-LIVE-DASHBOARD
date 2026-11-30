@@ -11,14 +11,12 @@ const presets: Record<Exclude<Scenario, "custom">, { label: string; pressure: nu
   "high-temperature": { label: "High temperature", pressure: 32, temperature:  fifty(), vibration: 190, description: "Temperature is above the illustrative 45 °C warning threshold." },
   combined: { label: "Combined abnormal", pressure: 21, temperature: 52, vibration: 420, description: "Low pressure and high temperature are shown together for a combined alert." },
 };
-function fifty() { return 50; }
 
 export default function SimulationLab() {
   const [scenario, setScenario] = useState<Scenario>("normal");
   const [pressure, setPressure] = useState(32);
   const [temperature, setTemperature] = useState(30);
   const [vibration, setVibration] = useState(120);
-  const [running, setRunning] = useState(true);
 
   const pressureLow = pressure < 26;
   const pressureHigh = pressure > 38;
@@ -29,10 +27,10 @@ export default function SimulationLab() {
   const statusColor = alerts.length ? "text-amber-200" : "text-emerald-200";
   const choose = (key: Exclude<Scenario, "custom">) => {
     const item = presets[key];
-    setScenario(key); setPressure(item.pressure); setTemperature(item.temperature); setVibration(item.vibration); setRunning(true);
+    setScenario(key); setPressure(item.pressure); setTemperature(item.temperature); setVibration(item.vibration);
   };
   const update = (kind: "pressure" | "temperature" | "vibration", value: number) => {
-    setScenario("custom"); setRunning(true);
+    setScenario("custom");
     if (kind === "pressure") setPressure(value);
     if (kind === "temperature") setTemperature(value);
     if (kind === "vibration") setVibration(value);
