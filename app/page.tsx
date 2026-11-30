@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, AlertTriangle, BatteryCharging, Clock3, Gauge, MapPin, Radio, ShieldCheck, Thermometer, Wifi, WifiOff, Zap } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -175,6 +176,7 @@ export default function Home() {
           <span className={"h-2 w-2 rounded-full " + (deviceOnline ? "bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.8)]" : "bg-amber-300")}/>
           <span className={"text-[11px] font-semibold tracking-[.14em] " + statusTone}>{deviceState}</span>
           <span className="hidden text-xs muted sm:inline">{telemetry?.deviceId ?? "PRS device not detected"}</span>
+          <Link href="/simulation" className="rounded-full border border-cyan-200/20 bg-cyan-300/10 px-3 py-1.5 text-[10px] font-semibold text-cyan-100 hover:bg-cyan-300/15">Simulation Lab</Link>
           <button onClick={async () => { await fetch("/api/auth", { method: "DELETE" }); window.location.href = "/login"; }} className="ml-2 rounded-full border border-white/10 px-3 py-1.5 text-[10px] text-slate-300 hover:border-cyan-200/30 hover:text-white">Lock</button>
         </div>
       </div>
@@ -237,8 +239,8 @@ export default function Home() {
             <StateLine label="ESP8266 Wi-Fi / API" value={deviceOnline ? "Online" : deviceState} good={deviceOnline}/>
             <StateLine label="MPU sensor" value={fresh && telemetry?.mpu.connected ? "Connected" : "Unavailable"} good={fresh && Boolean(telemetry?.mpu.connected)}/>
             <StateLine label="GPS receiver" value={fresh && telemetry?.gps.fix ? "Fix · " + telemetry.gps.satellites + " satellites" : "No fix / unavailable"} good={fresh && Boolean(telemetry?.gps.fix)}/>
-            <StateLine label="Pressure sensor" value={fresh && telemetry?.pressure.connected && !telemetry.pressure.simulated ? "Connected" : "Not integrated"} warn/>
-            <StateLine label="Temperature probe" value={fresh && telemetry?.temperature.connected && telemetry.temperature.celsius !== null ? "Connected · " + telemetry.temperature.celsius.toFixed(1) + " °C" : "Not connected"} warn/>
+            <StateLine label="Pressure sensor" value={fresh && telemetry?.pressure.connected && !telemetry.pressure.simulated ? "Connected" : "Pending integration"} warn/>
+            <StateLine label="Temperature probe" value={fresh && telemetry?.temperature.connected && telemetry.temperature.celsius !== null ? "Connected · " + telemetry.temperature.celsius.toFixed(1) + " °C" : "Integration in progress"} warn/>
             <StateLine label="OLED display" value="Not connected" warn/>
           </div>
           <div className="mt-5 rounded-xl border border-white/8 bg-black/20 p-4">
@@ -322,8 +324,8 @@ export default function Home() {
         <section className="panel p-5 sm:p-6">
           <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-cyan-200"/><h2 className="font-semibold">Tyre sensor integration</h2></div>
           <div className="mt-4 grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-white/8 bg-black/20 p-4"><Gauge size={17} className="text-amber-200"/><p className="mt-3 text-sm font-semibold">Pressure</p><p className="mt-1 text-xs text-amber-200">Not integrated</p><p className="mt-2 text-[11px] muted">No measured PSI is available. Simulated values are hidden.</p></div>
-            <div className="rounded-xl border border-white/8 bg-black/20 p-4"><Thermometer size={17} className="text-amber-200"/><p className="mt-3 text-sm font-semibold">Temperature</p><p className="mt-1 text-xs text-amber-200">Not connected</p><p className="mt-2 text-[11px] muted">No measured tyre temperature is available.</p></div>
+            <div className="rounded-xl border border-white/8 bg-black/20 p-4"><Gauge size={17} className="text-amber-200"/><p className="mt-3 text-sm font-semibold">Pressure</p><p className="mt-1 text-xs text-amber-200">Pending integration</p><p className="mt-2 text-[11px] muted">Pressure sensor is awaiting installation and calibration. No measured PSI is shown.</p></div>
+            <div className="rounded-xl border border-white/8 bg-black/20 p-4"><Thermometer size={17} className="text-amber-200"/><p className="mt-3 text-sm font-semibold">Temperature</p><p className="mt-1 text-xs text-amber-200">Integration in progress</p><p className="mt-2 text-[11px] muted">Probe communication is under validation. No measured tyre temperature is shown.</p></div>
           </div>
         </section>
       </div>
