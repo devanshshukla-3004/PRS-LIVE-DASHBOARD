@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, AlertTriangle, BatteryCharging, BellRing, BellOff, Volume2, VolumeX, Clock3, Gauge, MapPin, Radio, ShieldCheck, Thermometer, Wifi, WifiOff, Zap } from "lucide-react";
+import { Activity, AlertTriangle, BatteryCharging, BellRing, BellOff, Volume2, VolumeX, Clock3, Gauge, MapPin, Radio, ShieldCheck, Thermometer, Wifi, WifiOff, Zap, Cpu, CheckCircle2, CircleAlert, Maximize2, Minimize2 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 type HistoryPoint = {
@@ -71,6 +71,7 @@ export default function Home() {
   const [eventNotice, setEventNotice] = useState("");
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [alertAcknowledged, setAlertAcknowledged] = useState(false);
+  const [presentationMode, setPresentationMode] = useState(false);
   const audioRef = useRef<AudioContext | null>(null);
   const lastEventState = useRef<boolean | null>(null);
   useEffect(() => {
@@ -158,6 +159,10 @@ export default function Home() {
   const avgScore = chartData.length
     ? Math.round(chartData.reduce((sum, point) => sum + point.vibrationScore, 0) / chartData.length)
     : null;
+  const maxScore = chartData.length ? Math.max(...chartData.map((point) => point.vibrationScore)) : null;
+  const minScore = chartData.length ? Math.min(...chartData.map((point) => point.vibrationScore)) : null;
+  const eventActiveSamples = chartData.filter((point) => point.eventActive).length;
+  const uptimeLabel = telemetry ? Math.floor(telemetry.uptimeSeconds / 3600) + "h " + Math.floor((telemetry.uptimeSeconds % 3600) / 60) + "m" : "—";
   const liveEventActive = Boolean(fresh && telemetry?.mpu.eventActive);
   const alertTone = liveEventActive ? "warning" : deviceOnline ? "normal" : "system";
   const alertTitle = liveEventActive ? "Experimental vibration event active" : deviceOnline ? "No active device alert" : "Device connection needs attention";
@@ -213,7 +218,21 @@ export default function Home() {
     } catch { setSoundEnabled(false); }
   };
 
-  return <main className="min-h-screen">
+  const togglePresentationMode = async () => {
+    if (presentationMode) {
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
+      setPresentationMode(false);
+      return;
+    }
+    try {
+      await document.documentElement.requestFullscreen();
+      setPresentationMode(true);
+    } catch {
+      setPresentationMode(false);
+    }
+  };
+
+  return <main className={"min-h-screen " + (presentationMode ? "presentation-mode" : "")}>
     <header className="border-b border-white/10 bg-[#090e15]/90 backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-7">
         <div className="flex items-center gap-3">
@@ -224,6 +243,7 @@ export default function Home() {
           <span className={"h-2 w-2 rounded-full " + (deviceOnline ? "bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.8)]" : "bg-amber-300")}/>
           <span className={"text-[11px] font-semibold tracking-[.14em] " + statusTone}>{deviceState}</span>
           <span className="hidden text-xs muted sm:inline">{telemetry?.deviceId ?? "PRS device not detected"}</span>
+          <button onClick={togglePresentationMode} className="flex items-center gap-1.5 rounded-full border border-emerald-200/20 bg-emerald-300/10 px-3 py-1.5 text-[10px] font-semibold text-emerald-100 hover:bg-emerald-300/15">{presentationMode ? <Minimize2 size={12}/> : <Maximize2 size={12}/>} {presentationMode ? "Exit presentation" : "Presentation mode"}</button>
           <Link href="/simulation" className="rounded-full border border-cyan-200/20 bg-cyan-300/10 px-3 py-1.5 text-[10px] font-semibold text-cyan-100 hover:bg-cyan-300/15">Simulation Lab</Link>
           <button onClick={async () => { await fetch("/api/auth", { method: "DELETE" }); window.location.href = "/login"; }} className="ml-2 rounded-full border border-white/10 px-3 py-1.5 text-[10px] text-slate-300 hover:border-cyan-200/30 hover:text-white">Lock</button>
         </div>
@@ -258,6 +278,26 @@ export default function Home() {
           <div className="min-w-[150px] rounded-xl border border-white/10 bg-black/20 px-4 py-3"><p className="text-[9px] tracking-[.16em] muted">ALERT SOURCE</p><p className="mt-2 text-sm font-semibold">{liveEventActive ? "ESP8266 event flag" : deviceOnline ? "Live telemetry" : "Connection monitor"}</p><p className="mt-1 text-[10px] muted">{liveEventActive ? "Experimental vibration" : deviceOnline ? "3-second polling" : "15-second freshness limit"}</p></div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[.08] px-5 py-3 text-[10px] muted"><span>Live alerts only · no simulated inputs · no puncture diagnosis</span><span className="flex items-center gap-1">{soundEnabled ? <Volume2 size={12}/> : <BellOff size={12}/>} {soundEnabled ? "Browser sound on" : "Sound muted"}</span></div>
+      </section>
+
+      <section className="panel mb-6 p-5 sm:p-6" id="device-health">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><p className="text-[11px] tracking-[.18em] text-cyan-200">DEVICE HEALTH / SELF-DIAGNOSTICS</p><h2 className="mt-1 text-lg font-semibold">PRS device health & readiness</h2><p className="mt-1 text-xs muted">Status is derived from the latest authenticated telemetry and server response. No missing sensor is assumed to be healthy.</p></div>
+          <span className={"rounded-full px-3 py-1.5 text-[10px] font-semibold " + (deviceOnline ? "bg-emerald-300/10 text-emerald-100" : "bg-amber-300/10 text-amber-100")}>{deviceOnline ? "DEVICE RESPONDING" : "ATTENTION REQUIRED"}</span>
+        </div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="rounded-xl border border-white/8 bg-black/20 p-4"><div className="flex items-center justify-between"><span className="text-xs muted">ESP8266 / telemetry</span>{deviceOnline ? <CheckCircle2 size={17} className="text-emerald-200"/> : <CircleAlert size={17} className="text-amber-200"/>}</div><p className="mt-3 text-lg font-semibold">{deviceState}</p><p className="mt-1 text-[11px] muted">{packetAge !== null ? "Last packet " + packetAge + "s ago · refresh 3s" : "No telemetry packet received"}</p></div>
+          <div className="rounded-xl border border-white/8 bg-black/20 p-4"><div className="flex items-center justify-between"><span className="text-xs muted">MPU accelerometer</span>{fresh && telemetry?.mpu.connected ? <CheckCircle2 size={17} className="text-emerald-200"/> : <CircleAlert size={17} className="text-amber-200"/>}</div><p className="mt-3 text-lg font-semibold">{fresh && telemetry?.mpu.connected ? "Responding" : "Unavailable"}</p><p className="mt-1 text-[11px] muted">Raw axes and vibration score from device</p></div>
+          <div className="rounded-xl border border-white/8 bg-black/20 p-4"><div className="flex items-center justify-between"><span className="text-xs muted">NEO-6M GPS</span>{fresh && telemetry?.gps.fix ? <CheckCircle2 size={17} className="text-emerald-200"/> : <CircleAlert size={17} className="text-amber-200"/>}</div><p className="mt-3 text-lg font-semibold">{fresh && telemetry?.gps.fix ? "Satellite fix" : "No current fix"}</p><p className="mt-1 text-[11px] muted">{fresh && telemetry ? telemetry.gps.satellites + " satellites · position validity only" : "Waiting for fresh GPS telemetry"}</p></div>
+          <div className="rounded-xl border border-white/8 bg-black/20 p-4"><div className="flex items-center justify-between"><span className="text-xs muted">Pressure sensor</span><CircleAlert size={17} className="text-amber-200"/></div><p className="mt-3 text-lg font-semibold">Pending integration</p><p className="mt-1 text-[11px] muted">No measured PSI available; simulated values excluded.</p></div>
+          <div className="rounded-xl border border-white/8 bg-black/20 p-4"><div className="flex items-center justify-between"><span className="text-xs muted">Temperature probe</span><CircleAlert size={17} className="text-amber-200"/></div><p className="mt-3 text-lg font-semibold">Validation in progress</p><p className="mt-1 text-[11px] muted">No valid temperature measurement currently reported.</p></div>
+          <div className="rounded-xl border border-white/8 bg-black/20 p-4"><div className="flex items-center justify-between"><span className="text-xs muted">Cloud incident records</span>{incidentError ? <CircleAlert size={17} className="text-amber-200"/> : <CheckCircle2 size={17} className="text-emerald-200"/>}</div><p className="mt-3 text-lg font-semibold">{incidentError ? "Unavailable" : "Service responding"}</p><p className="mt-1 text-[11px] muted">{incidentCounts.total} persisted records · {incidentCounts.active} active</p></div>
+        </div>
+        <div className="mt-4 grid gap-3 rounded-xl border border-white/8 bg-black/20 p-4 sm:grid-cols-3">
+          <div><p className="text-[10px] uppercase tracking-wider muted">Device uptime</p><p className="mt-1 text-sm font-semibold tabular-nums">{fresh ? uptimeLabel : "—"}</p></div>
+          <div><p className="text-[10px] uppercase tracking-wider muted">Last successful packet</p><p className="mt-1 text-sm font-semibold">{fresh ? lastPacket : "No fresh packet"}</p></div>
+          <div><p className="text-[10px] uppercase tracking-wider muted">Calibration declaration</p><p className="mt-1 text-sm font-semibold text-amber-100">Formal calibration not recorded</p></div>
+        </div>
       </section>
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -315,6 +355,17 @@ export default function Home() {
         </section>
       </div>
 
+
+      <section className="panel mb-5 p-5 sm:p-6" id="performance-analytics">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[11px] tracking-[.18em] text-cyan-200">TELEMETRY ANALYTICS</p><h2 className="mt-1 text-lg font-semibold">Vibration performance snapshot</h2><p className="mt-1 text-xs muted">Computed from real device history in the selected chart window ({range}). These are signal statistics, not puncture probabilities.</p></div><div className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-[10px] muted">{chartData.length} stored samples</div></div>
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-white/8 bg-black/20 p-4"><p className="text-[10px] uppercase tracking-wider muted">Average score</p><p className="mt-2 text-2xl font-semibold tabular-nums">{avgScore ?? "—"}</p></div>
+          <div className="rounded-xl border border-white/8 bg-black/20 p-4"><p className="text-[10px] uppercase tracking-wider muted">Peak score</p><p className="mt-2 text-2xl font-semibold tabular-nums">{maxScore ?? "—"}</p></div>
+          <div className="rounded-xl border border-white/8 bg-black/20 p-4"><p className="text-[10px] uppercase tracking-wider muted">Minimum score</p><p className="mt-2 text-2xl font-semibold tabular-nums">{minScore ?? "—"}</p></div>
+          <div className="rounded-xl border border-white/8 bg-black/20 p-4"><p className="text-[10px] uppercase tracking-wider muted">Event-active samples</p><p className="mt-2 text-2xl font-semibold tabular-nums">{chartData.length ? eventActiveSamples : "—"}</p></div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/20 px-4 py-3"><div className="flex items-center gap-2 text-xs"><Cpu size={15} className="text-cyan-200"/> <span className="muted">Data source</span><strong>ESP8266 stored telemetry</strong></div><span className="text-[10px] muted">{chartData.length ? "Window statistics update with live history" : "Waiting for real samples — no placeholder analytics"}</span></div>
+      </section>
 
       <section className="panel mt-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
