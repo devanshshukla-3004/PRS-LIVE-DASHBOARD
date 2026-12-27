@@ -31,6 +31,16 @@ type LiveSnapshot = {
 };
 
 
+type WeatherSnapshot = {
+  temperatureC: number | null;
+  apparentTemperatureC: number | null;
+  relativeHumidity: number | null;
+  weatherCode: number | null;
+  isDay: boolean | null;
+  fetchedAt: string;
+  source: string;
+};
+
 type IncidentSnapshot = {
   id: string; deviceId: string; type: "VIBRATION_EVENT";
   status: "ACTIVE" | "RESOLVED" | "INTERRUPTED";
@@ -62,6 +72,8 @@ function StateLine({ label, value, good = false, warn = false }: { label: string
 
 export default function Home() {
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
+  const [weather, setWeather] = useState<WeatherSnapshot | null>(null);
+  const [weatherLocation, setWeatherLocation] = useState("Jalandhar · fallback");
   const [loading, setLoading] = useState(true);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
   const [range, setRange] = useState<"1m" | "5m" | "15m">("5m");
@@ -134,6 +146,29 @@ export default function Home() {
   };
 
   const telemetry = snapshot?.telemetry ?? null;
+  useEffect(() => {
+    let active = true;
+    const loadWeather = async () => {
+      const hasGps = Boolean(telemetry?.gps.fix &&
+        telemetry.gps.latitude !== null && telemetry.gps.longitude !== null);
+      const latitude = hasGps ? telemetry!.gps.latitude! : 31.3260;
+      const longitude = hasGps ? telemetry!.gps.longitude! : 75.5762;
+      try {
+        const response = await fetch(`/api/weather?latitude=${latitude}&longitude=${longitude}`, { cache: "no-store" });
+        if (!response.ok) throw new Error("Weather unavailable");
+        const data = await response.json() as WeatherSnapshot;
+        if (active) {
+          setWeather(data);
+          setWeatherLocation(hasGps ? "Current GPS area" : "Jalandhar · fallback");
+        }
+      } catch {
+        if (active) setWeather(null);
+      }
+    };
+    loadWeather();
+    const timer = window.setInterval(loadWeather, 10 * 60 * 1000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [telemetry?.gps.fix, telemetry?.gps.latitude, telemetry?.gps.longitude]);
   const fresh = Boolean(snapshot?.connected && telemetry &&
     Number.isFinite(new Date(telemetry.receivedAt).getTime()) &&
     Date.now() - new Date(telemetry.receivedAt).getTime() < 15000);
@@ -252,8 +287,23 @@ export default function Home() {
 
     <div className="mx-auto max-w-[1500px] px-4 py-7 sm:px-7">
       <section className="mb-7 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div><p className="text-xs font-semibold tracking-[.24em] text-cyan-200">VEHICLE TELEMETRY / LIVE OPERATIONS</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Live system overview<span className="text-cyan-200">.</span></h1><p className="mt-2 text-sm muted">Actual ESP8266 telemetry only. No demo values or simulated sensor readings.</p></div>
+        <div><p className="text-xs font-semibold tracking-[.24em] text-cyan-200">VEHICLE TELEMETRY / LIVE OPERATIONS</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Live system overview<span className="text-cyan-200">.</span></h1><p className="mt-2 text-sm muted">Live ESP8266 telemetry, clearly separated pressure simulation, and local weather context.</p></div>
         <div className="flex flex-wrap items-center gap-2 text-xs muted"><Clock3 size={14}/> Auto-refresh · 3 seconds <span className="mx-1 text-white/20">|</span> Checked {lastChecked ? lastChecked.toLocaleTimeString() : "—"}</div>
+      </section>
+
+      <section className="panel mb-6 grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-center">
+        <div className="flex items-center gap-3">
+          <span className="rounded-xl bg-cyan-300/10 p-3 text-cyan-200"><Thermometer size={21}/></span>
+          <div>
+            <p className="text-[10px] font-semibold tracking-[.18em] text-cyan-200">LOCAL WEATHER CONTEXT</p>
+            <h2 className="mt-1 text-sm font-semibold">Ambient temperature</h2>
+            <p className="mt-1 text-xs muted">{weatherLocation} · Open-Meteo · refreshes every 10 minutes</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-5">
+          <div><p className="text-3xl font-semibold tabular-nums">{weather?.temperatureC !== null && weather?.temperatureC !== undefined ? weather.temperatureC.toFixed(1) + "°C" : "—"}</p><p className="mt-1 text-[10px] muted">Weather temperature · not tyre temperature</p></div>
+          <div className="text-right text-xs muted"><p>Feels like {weather?.apparentTemperatureC !== null && weather?.apparentTemperatureC !== undefined ? weather.apparentTemperatureC.toFixed(1) + "°C" : "—"}</p><p className="mt-1">Humidity {weather?.relativeHumidity !== null && weather?.relativeHumidity !== undefined ? weather.relativeHumidity + "%" : "—"}</p></div>
+        </div>
       </section>
 
       <section className={"mb-6 flex items-start gap-3 rounded-xl border p-4 " + (deviceOnline ? "border-emerald-300/20 bg-emerald-300/5" : "border-amber-300/20 bg-amber-300/5")}>
@@ -343,7 +393,7 @@ export default function Home() {
             <StateLine label="MPU sensor" value={fresh && telemetry?.mpu.connected ? "Connected" : "Unavailable"} good={fresh && Boolean(telemetry?.mpu.connected)}/>
             <StateLine label="GPS receiver" value={fresh && telemetry?.gps.fix ? "Fix · " + telemetry.gps.satellites + " satellites" : "No fix / unavailable"} good={fresh && Boolean(telemetry?.gps.fix)}/>
             <StateLine label="Pressure sensor" value={fresh && telemetry?.pressure.connected && !telemetry.pressure.simulated ? "Connected" : "Pending integration"} warn/>
-            <StateLine label="Temperature probe" value={fresh && telemetry?.temperature.connected && telemetry.temperature.celsius !== null ? "Connected · " + telemetry.temperature.celsius.toFixed(1) + " °C" : "Integration in progress"} warn/>
+            <StateLine label="Temperature probe" value={fresh && telemetry?.temperature.connected && telemetry.temperature.celsius !== null ? "Connected · " + telemetry.temperature.celsius.toFixed(1) + " °C" : "Not detected / unavailable"} warn/>
             <StateLine label="OLED display" value="Not connected" warn/>
           </div>
           <div className="mt-5 rounded-xl border border-white/8 bg-black/20 p-4">
@@ -439,7 +489,7 @@ export default function Home() {
           <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-cyan-200"/><h2 className="font-semibold">Tyre sensor integration</h2></div>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-white/8 bg-black/20 p-4"><Gauge size={17} className="text-amber-200"/><p className="mt-3 text-sm font-semibold">Pressure</p><p className="mt-1 text-xs text-amber-200">Pending integration</p><p className="mt-2 text-[11px] muted">Pressure sensor is awaiting installation and calibration. No measured PSI is shown.</p></div>
-            <div className="rounded-xl border border-white/8 bg-black/20 p-4"><Thermometer size={17} className="text-amber-200"/><p className="mt-3 text-sm font-semibold">Temperature</p><p className="mt-1 text-xs text-amber-200">Integration in progress</p><p className="mt-2 text-[11px] muted">Probe communication is under validation. No measured tyre temperature is shown.</p></div>
+            <div className="rounded-xl border border-white/8 bg-black/20 p-4"><Thermometer size={17} className="text-amber-200"/><p className="mt-3 text-sm font-semibold">Temperature</p><p className="mt-1 text-xs text-amber-200">Integration in progress</p><p className="mt-2 text-[11px] muted">Only a valid DS18B20 reading is shown as measured tyre temperature. Local weather is displayed separately above.</p></div>
           </div>
         </section>
       </div>
