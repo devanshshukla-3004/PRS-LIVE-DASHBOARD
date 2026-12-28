@@ -26,8 +26,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 84px; }
 .overview-tile small { color:#8190a3; font-size:11px; }
 .incident-record { transition:border-color .2s ease,background .2s ease; }
 .incident-record:hover,.incident-record[open] { border-color:rgba(98,217,238,.28); background:rgba(10,20,31,.82); }
-.incident-record summary::-webkit-details-marker { display:none; }
-.incident-record summary::after { content:'VIEW DETAILS  +'; margin-left:auto; color:#75d9e9; font-size:9px; font-weight:700; letter-spacing:.12em; }
-.incident-record[open] summary::after { content:'HIDE DETAILS  −'; }
+
 button,a,input,summary { -webkit-tap-highlight-color:transparent; }
 @media (max-width:640px) { .panel { border-radius:14px; } .overview-tile { min-height:112px; padding:15px; } #incident-center { padding:15px; } .incident-record { padding:13px; } .incident-record summary { gap:8px; } .incident-record summary::after { width:100%; margin-top:4px; } }
+
+.incident-record { border-left:2px solid rgba(98,217,238,.24); }
