@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import NearbyServices from "./components/NearbyServices";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, AlertTriangle, BatteryCharging, BellRing, BellOff, Volume2, VolumeX, Clock3, Gauge, MapPin, Radio, ShieldCheck, Thermometer, Wifi, WifiOff, Zap, Cpu, CheckCircle2, CircleAlert, Maximize2, Minimize2 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -287,7 +288,7 @@ export default function Home() {
     </header>
     <nav aria-label="Dashboard sections" className="dashboard-nav border-b border-white/[.07] bg-[#0a111a]/95 backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1600px] gap-2 overflow-x-auto px-4 py-2.5 sm:px-7">
-        {[["Overview","#overview"],["Device health","#device-health"],["Live signal","#live-signal"],["GPS","#gps-location"],["Incidents","#incident-center"],["Integration","#integration-status"]].map(([label,href]) => <a key={href} href={href} className="shrink-0 rounded-lg border border-white/[.08] px-3 py-2 text-[11px] font-medium text-slate-300 transition hover:border-cyan-200/30 hover:bg-cyan-300/[.06] hover:text-cyan-100">{label}</a>)}
+        {[["Overview","#overview"],["Device health","#device-health"],["Live signal","#live-signal"],["GPS","#gps-location"],["Nearby help","#nearby-assistance"],["Incidents","#incident-center"],["Integration","#integration-status"]].map(([label,href]) => <a key={href} href={href} className="shrink-0 rounded-lg border border-white/[.08] px-3 py-2 text-[11px] font-medium text-slate-300 transition hover:border-cyan-200/30 hover:bg-cyan-300/[.06] hover:text-cyan-100">{label}</a>)}
       </div>
     </nav>
 
@@ -454,6 +455,8 @@ export default function Home() {
         <p className="mt-3 text-[10px] muted">Location is sensitive. Exact coordinates are now visible on this dashboard; share the dashboard link carefully.</p>
       </section>
 
+
+      <NearbyServices gpsLocation={fresh && telemetry?.gps.fix && telemetry.gps.latitude !== null && telemetry.gps.longitude !== null ? { latitude: telemetry.gps.latitude, longitude: telemetry.gps.longitude } : null} />
 
       <section className="panel mt-5 p-5 sm:p-6" id="incident-center">
         <div className="flex flex-wrap items-start justify-between gap-3">
