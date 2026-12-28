@@ -18,6 +18,7 @@ type Telemetry = {
   gps: { fix: boolean; satellites: number; latitude: number | null; longitude: number | null };
   pressure: { connected: boolean; psi: number | null; simulated: boolean };
   temperature: { connected: boolean; celsius: number | null };
+  oled?: { connected: boolean };
 };
 
 type Incident = {
@@ -98,6 +99,7 @@ function validTelemetry(value: unknown): value is Telemetry {
   const gps = v.gps as Record<string, unknown> | undefined;
   const pressure = v.pressure as Record<string, unknown> | undefined;
   const temperature = v.temperature as Record<string, unknown> | undefined;
+  const oled = v.oled as Record<string, unknown> | undefined;
 
   return typeof v.deviceId === "string" && v.deviceId.length > 0 && v.deviceId.length <= 64
     && finite(v.uptimeSeconds) && v.uptimeSeconds >= 0
@@ -112,7 +114,8 @@ function validTelemetry(value: unknown): value is Telemetry {
     && (pressure.psi === null || (finite(pressure.psi) && pressure.psi >= 0 && pressure.psi <= 300))
     && typeof pressure.simulated === "boolean"
     && !!temperature && typeof temperature.connected === "boolean"
-    && (temperature.celsius === null || (finite(temperature.celsius) && temperature.celsius >= -50 && temperature.celsius <= 200));
+    && (temperature.celsius === null || (finite(temperature.celsius) && temperature.celsius >= -50 && temperature.celsius <= 200))
+    && (oled === undefined || (!!oled && typeof oled.connected === "boolean"));
 }
 
 export async function POST(request: NextRequest) {
@@ -238,6 +241,7 @@ export async function GET() {
         mpu: record.mpu,
         gps: { fix: record.gps.fix, satellites: record.gps.satellites, latitude: record.gps.fix ? record.gps.latitude : null, longitude: record.gps.fix ? record.gps.longitude : null },
         pressure: record.pressure, temperature: record.temperature,
+        oled: record.oled ?? { connected: false },
       },
       history,
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
