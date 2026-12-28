@@ -285,6 +285,11 @@ export default function Home() {
         </div>
       </div>
     </header>
+    <nav aria-label="Dashboard sections" className="dashboard-nav border-b border-white/[.07] bg-[#0a111a]/95 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-[1600px] gap-2 overflow-x-auto px-4 py-2.5 sm:px-7">
+        {[["Overview","#overview"],["Device health","#device-health"],["Live signal","#live-signal"],["GPS","#gps-location"],["Incidents","#incident-center"],["Integration","#integration-status"]].map(([label,href]) => <a key={href} href={href} className="shrink-0 rounded-lg border border-white/[.08] px-3 py-2 text-[11px] font-medium text-slate-300 transition hover:border-cyan-200/30 hover:bg-cyan-300/[.06] hover:text-cyan-100">{label}</a>)}
+      </div>
+    </nav>
 
     <div className="mx-auto max-w-[1600px] px-4 py-7 sm:px-7">
       <section className="mb-7 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
@@ -292,6 +297,13 @@ export default function Home() {
         <div className="flex flex-wrap items-center gap-2 text-xs muted"><Clock3 size={14}/> Auto-refresh · 3 seconds <span className="mx-1 text-white/20">|</span> Checked {lastChecked ? lastChecked.toLocaleTimeString() : "—"}</div>
       </section>
 
+
+      <section className="overview-grid mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="At a glance">
+        <div className="overview-tile"><span className="overview-kicker">DEVICE LINK</span><strong className={deviceOnline ? "text-emerald-200" : "text-amber-200"}>{deviceState}</strong><small>{telemetry?.deviceId ?? "Waiting for device"}</small></div>
+        <div className="overview-tile"><span className="overview-kicker">VIBRATION INDEX</span><strong>{fresh && telemetry ? Math.round(telemetry.mpu.vibrationScore) : "—"}</strong><small>{fresh ? "Latest MPU sample" : "No fresh sample"}</small></div>
+        <div className="overview-tile"><span className="overview-kicker">GPS RECEIVER</span><strong className={fresh && telemetry?.gps.fix ? "text-emerald-200" : "text-amber-200"}>{fresh && telemetry?.gps.fix ? "FIX" : "NO FIX"}</strong><small>{fresh && telemetry ? telemetry.gps.satellites + " satellites" : "Awaiting receiver data"}</small></div>
+        <div className="overview-tile"><span className="overview-kicker">OPEN INCIDENTS</span><strong className={incidentCounts.active ? "text-amber-200" : ""}>{incidentCounts.active}</strong><small>{incidentCounts.total} total records · {incidentCounts.resolved} resolved</small></div>
+      </section>
       <section className="panel mb-6 grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-center">
         <div className="flex items-center gap-3">
           <span className="rounded-xl bg-cyan-300/10 p-3 text-cyan-200"><Thermometer size={21}/></span>
@@ -419,7 +431,7 @@ export default function Home() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/8 bg-black/20 px-4 py-3"><div className="flex items-center gap-2 text-xs"><Cpu size={15} className="text-cyan-200"/> <span className="muted">Data source</span><strong>ESP8266 stored telemetry</strong></div><span className="text-[10px] muted">{chartData.length ? "Window statistics update with live history" : "Waiting for real samples — no placeholder analytics"}</span></div>
       </section>
 
-      <section className="panel mt-5 p-5 sm:p-6">
+      <section className="panel mt-5 p-5 sm:p-6" id="gps-location">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><p className="text-[11px] tracking-[.18em] muted">NEO-6M GPS · LIVE RECEIVER DATA</p><h2 className="mt-1 text-lg font-semibold">GPS location & navigation</h2><p className="mt-1 text-xs muted">Coordinates are shown only when the latest device packet contains a valid satellite fix.</p></div>
           <span className={"rounded-full px-3 py-1.5 text-[10px] font-semibold " + (fresh && telemetry?.gps.fix && telemetry.gps.latitude !== null && telemetry.gps.longitude !== null ? "bg-emerald-300/10 text-emerald-200" : "bg-amber-300/10 text-amber-200")}>{fresh && telemetry?.gps.fix ? "SATELLITE FIX" : "NO CURRENT FIX"}</span>
@@ -457,11 +469,11 @@ export default function Home() {
         </div>
         {incidentError && <p className="mt-3 text-xs text-amber-200">{incidentError}</p>}
         {incidents[0]?.startLocation && <div className="mt-4 overflow-hidden rounded-xl border border-white/10"><iframe title="Latest incident location" className="h-52 w-full border-0" loading="lazy" src={"https://www.openstreetmap.org/export/embed.html?bbox=" + (incidents[0].startLocation.longitude - 0.01) + "%2C" + (incidents[0].startLocation.latitude - 0.01) + "%2C" + (incidents[0].startLocation.longitude + 0.01) + "%2C" + (incidents[0].startLocation.latitude + 0.01) + "&layer=mapnik&marker=" + incidents[0].startLocation.latitude + "%2C" + incidents[0].startLocation.longitude}/></div>}\n        <div className="mt-4 space-y-3">
-          {incidents.length ? incidents.map((incident) => <article key={incident.id} className="rounded-xl border border-white/10 bg-black/20 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {incidents.length ? incidents.map((incident) => <details key={incident.id} className="incident-record rounded-xl border border-white/10 bg-black/20 p-4">
+            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
               <div><p className="text-sm font-semibold">{incident.id}</p><p className="mt-1 text-xs muted">{incident.deviceId} · {new Date(incident.startedAt).toLocaleString()}</p></div>
               <span className={"rounded-full px-3 py-1 text-[10px] font-semibold " + (incident.status === "ACTIVE" ? "bg-amber-300/10 text-amber-100" : incident.status === "INTERRUPTED" ? "bg-red-300/10 text-red-100" : "bg-emerald-300/10 text-emerald-100")}>{incident.status}</span>
-            </div>
+            </summary>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div><p className="text-[10px] muted">Start score</p><p className="mt-1 text-sm font-semibold">{Math.round(incident.startVibration.score)}</p></div>
               <div><p className="text-[10px] muted">End score</p><p className="mt-1 text-sm font-semibold">{incident.endVibration ? Math.round(incident.endVibration.score) : "—"}</p></div>
@@ -487,7 +499,7 @@ export default function Home() {
           <p className="mt-3 text-xs muted">This is the firmware&apos;s experimental vibration flag. It is not a validated puncture detector and does not confirm tyre damage.</p>
         </section>
 
-        <section className="panel p-5 sm:p-6">
+        <section className="panel p-5 sm:p-6" id="integration-status">
           <div className="flex items-center gap-2"><ShieldCheck size={18} className="text-cyan-200"/><h2 className="font-semibold">Sensor integration status</h2></div>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-white/8 bg-black/20 p-4"><Gauge size={17} className="text-amber-200"/><p className="mt-3 text-sm font-semibold">Pressure</p><p className="mt-1 text-xs text-amber-200">{fresh && telemetry?.pressure.simulated ? "Simulated · " + (telemetry.pressure.psi?.toFixed(1) ?? "—") + " PSI" : "Not connected"}</p><p className="mt-2 text-[11px] muted">Simulated reference only. No physical pressure sensor measurement is claimed.</p></div>
