@@ -273,7 +273,7 @@ export default function Home() {
       <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-7">
         <div className="flex items-center gap-3">
           <div className="grid h-10 w-10 place-items-center rounded-xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200"><Activity size={21}/></div>
-          <div><div className="text-sm font-semibold tracking-[.14em]">PRS <span className="text-cyan-200">COMMAND CENTER</span></div><div className="text-[10px] tracking-[.2em] muted">PUNCTURE RESCUE SYSTEM · LIVE PROTOTYPE</div></div>
+          <div><div className="text-sm font-semibold tracking-[.14em]">PRS <span className="text-cyan-200">COMMAND CENTER</span></div><div className="text-[10px] tracking-[.2em] muted">PUNCTURE RESCUE SYSTEM · REAL-TIME MONITORING</div></div>
         </div>
         <div className="flex items-center gap-3 rounded-full border border-white/10 px-3 py-2">
           <span className={"h-2 w-2 rounded-full " + (deviceOnline ? "bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,.8)]" : "bg-amber-300")}/>
@@ -288,7 +288,7 @@ export default function Home() {
 
     <div className="mx-auto max-w-[1500px] px-4 py-7 sm:px-7">
       <section className="mb-7 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div><p className="text-xs font-semibold tracking-[.24em] text-cyan-200">VEHICLE TELEMETRY / LIVE OPERATIONS</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Live system overview<span className="text-cyan-200">.</span></h1><p className="mt-2 text-sm muted">Live ESP8266 sensor telemetry, experimental vibration alerts and clearly labelled simulated pressure.</p></div>
+        <div><p className="text-xs font-semibold tracking-[.24em] text-cyan-200">VEHICLE TELEMETRY / LIVE OPERATIONS</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">System overview<span className="text-cyan-200">.</span></h1><p className="mt-2 text-sm muted">Real-time ESP8266 telemetry, sensor health, GPS position and vibration event monitoring.</p></div>
         <div className="flex flex-wrap items-center gap-2 text-xs muted"><Clock3 size={14}/> Auto-refresh · 3 seconds <span className="mx-1 text-white/20">|</span> Checked {lastChecked ? lastChecked.toLocaleTimeString() : "—"}</div>
       </section>
 
