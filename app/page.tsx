@@ -469,11 +469,11 @@ export default function Home() {
         </div>
         {incidentError && <p className="mt-3 text-xs text-amber-200">{incidentError}</p>}
         {incidents[0]?.startLocation && <div className="mt-4 overflow-hidden rounded-xl border border-white/10"><iframe title="Latest incident location" className="h-52 w-full border-0" loading="lazy" src={"https://www.openstreetmap.org/export/embed.html?bbox=" + (incidents[0].startLocation.longitude - 0.01) + "%2C" + (incidents[0].startLocation.latitude - 0.01) + "%2C" + (incidents[0].startLocation.longitude + 0.01) + "%2C" + (incidents[0].startLocation.latitude + 0.01) + "&layer=mapnik&marker=" + incidents[0].startLocation.latitude + "%2C" + incidents[0].startLocation.longitude}/></div>}\n        <div className="mt-4 space-y-3">
-          {incidents.length ? incidents.map((incident) => <details key={incident.id} className="incident-record rounded-xl border border-white/10 bg-black/20 p-4">
-            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
+          {incidents.length ? incidents.map((incident) => <article key={incident.id} className="incident-record rounded-xl border border-white/10 bg-black/20 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div><p className="text-sm font-semibold">{incident.id}</p><p className="mt-1 text-xs muted">{incident.deviceId} · {new Date(incident.startedAt).toLocaleString()}</p></div>
               <span className={"rounded-full px-3 py-1 text-[10px] font-semibold " + (incident.status === "ACTIVE" ? "bg-amber-300/10 text-amber-100" : incident.status === "INTERRUPTED" ? "bg-red-300/10 text-red-100" : "bg-emerald-300/10 text-emerald-100")}>{incident.status}</span>
-            </summary>
+            </div>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div><p className="text-[10px] muted">Start score</p><p className="mt-1 text-sm font-semibold">{Math.round(incident.startVibration.score)}</p></div>
               <div><p className="text-[10px] muted">End score</p><p className="mt-1 text-sm font-semibold">{incident.endVibration ? Math.round(incident.endVibration.score) : "—"}</p></div>
@@ -485,7 +485,7 @@ export default function Home() {
               {incident.endLocation && <a className="text-cyan-200 underline underline-offset-4" href={"https://www.google.com/maps?q=" + incident.endLocation.latitude + "," + incident.endLocation.longitude} target="_blank" rel="noreferrer">Open end location ↗</a>}
               <span className="muted">{incident.endedAt ? "Ended " + new Date(incident.endedAt).toLocaleString() : incident.status === "INTERRUPTED" ? "Telemetry stopped during event" : "Waiting for event end"}</span>
             </div>
-          </details>) : <div className="rounded-xl border border-dashed border-white/10 p-7 text-center"><Activity size={25} className="mx-auto text-slate-500"/><p className="mt-3 text-sm font-medium">No recorded incidents yet</p><p className="mt-1 text-xs muted">A record will appear when the ESP8266 reports eventActive = true. No sample incidents are inserted.</p></div>}
+          </article>) : <div className="rounded-xl border border-dashed border-white/10 p-7 text-center"><Activity size={25} className="mx-auto text-slate-500"/><p className="mt-3 text-sm font-medium">No recorded incidents yet</p><p className="mt-1 text-xs muted">A record will appear when the ESP8266 reports eventActive = true. No sample incidents are inserted.</p></div>}
         </div>
       </section>
 
