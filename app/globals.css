@@ -7,3 +7,8 @@ body { margin: 0; background: radial-gradient(ellipse at 50% -20%, rgba(30,86,11
 .panel { background: linear-gradient(145deg, rgba(19,29,41,.94), rgba(12,18,27,.96)); border: 1px solid var(--line); border-radius: 18px; }
 .muted { color: var(--muted); }
 .grid-bg { background-image: linear-gradient(rgba(148,163,184,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.035) 1px, transparent 1px); background-size: 28px 28px; }
+
+
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+button, a, input { -webkit-tap-highlight-color: transparent; }
+::selection { background: rgba(98,217,238,.25); color: #f8fafc; }
