@@ -37,7 +37,8 @@ Do not reuse credentials from another project. Do not paste these secrets into c
     "longitude": 75.572393
   },
   "pressure": { "connected": false, "psi": 32.0, "simulated": true },
-  "temperature": { "connected": false, "celsius": null }
+  "temperature": { "connected": true, "celsius": 29.5 },
+  "oled": { "connected": true }
 }
 ```
 
@@ -54,7 +55,7 @@ Use a TLS-validated HTTPS client in the final deployment. Do not disable certifi
 ## Privacy and safety
 
 - POST requires the device bearer token.
-- The public GET endpoint deliberately omits exact latitude/longitude. It returns GPS fix and satellite count only.
-- Exact coordinates are retained server-side in Redis only until the 120-second TTL expires.
+- The authenticated dashboard GET endpoint returns the latest GPS coordinates when the device reports a valid fix. Keep dashboard access protected; do not expose this endpoint publicly.
+- Latest telemetry expires after 120 seconds. Incident records may retain the GPS snapshots associated with recorded events.
 - The dashboard must distinguish stale/offline, simulated, unavailable, and measured values.
 - Vibration events are experimental alerts, not puncture confirmation.
