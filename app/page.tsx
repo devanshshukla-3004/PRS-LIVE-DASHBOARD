@@ -286,7 +286,7 @@ export default function Home() {
       </div>
     </header>
 
-    <div className="mx-auto max-w-[1500px] px-4 py-7 sm:px-7">
+    <div className="mx-auto max-w-[1600px] px-4 py-7 sm:px-7">
       <section className="mb-7 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div><p className="text-xs font-semibold tracking-[.24em] text-cyan-200">VEHICLE TELEMETRY / LIVE OPERATIONS</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">System overview<span className="text-cyan-200">.</span></h1><p className="mt-2 text-sm muted">Real-time ESP8266 telemetry, sensor health, GPS position and vibration event monitoring.</p></div>
         <div className="flex flex-wrap items-center gap-2 text-xs muted"><Clock3 size={14}/> Auto-refresh · 3 seconds <span className="mx-1 text-white/20">|</span> Checked {lastChecked ? lastChecked.toLocaleTimeString() : "—"}</div>
@@ -408,7 +408,7 @@ export default function Home() {
       </div>
 
 
-      <section className="panel mb-5 p-5 sm:p-6" id="performance-analytics">
+      <section className="panel mb-5 p-5 sm:p-6" id="live-signal">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[11px] tracking-[.18em] text-cyan-200">TELEMETRY ANALYTICS</p><h2 className="mt-1 text-lg font-semibold">Vibration performance snapshot</h2><p className="mt-1 text-xs muted">Computed from real device history in the selected chart window ({range}). These are signal statistics, not puncture probabilities.</p></div><div className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-[10px] muted">{chartData.length} stored samples</div></div>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-white/8 bg-black/20 p-4"><p className="text-[10px] uppercase tracking-wider muted">Average score</p><p className="mt-2 text-2xl font-semibold tabular-nums">{avgScore ?? "—"}</p></div>
@@ -473,7 +473,7 @@ export default function Home() {
               {incident.endLocation && <a className="text-cyan-200 underline underline-offset-4" href={"https://www.google.com/maps?q=" + incident.endLocation.latitude + "," + incident.endLocation.longitude} target="_blank" rel="noreferrer">Open end location ↗</a>}
               <span className="muted">{incident.endedAt ? "Ended " + new Date(incident.endedAt).toLocaleString() : incident.status === "INTERRUPTED" ? "Telemetry stopped during event" : "Waiting for event end"}</span>
             </div>
-          </article>) : <div className="rounded-xl border border-dashed border-white/10 p-7 text-center"><Activity size={25} className="mx-auto text-slate-500"/><p className="mt-3 text-sm font-medium">No recorded incidents yet</p><p className="mt-1 text-xs muted">A record will appear when the ESP8266 reports eventActive = true. No sample incidents are inserted.</p></div>}
+          </details>) : <div className="rounded-xl border border-dashed border-white/10 p-7 text-center"><Activity size={25} className="mx-auto text-slate-500"/><p className="mt-3 text-sm font-medium">No recorded incidents yet</p><p className="mt-1 text-xs muted">A record will appear when the ESP8266 reports eventActive = true. No sample incidents are inserted.</p></div>}
         </div>
       </section>
 
