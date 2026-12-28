@@ -3,148 +3,124 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Activity, ArrowLeft, ArrowRight, BatteryCharging, BellRing, CheckCircle2,
-  CircleDot, Cloud, Gauge, MapPin, Radio, RotateCcw, ShieldAlert,
-  Thermometer, TriangleAlert, Waves, Wifi, Zap, Cpu, GaugeCircle, Info
+  Activity, ArrowLeft, RotateCcw, Gauge, Thermometer, Waves, ShieldAlert,
+  CheckCircle2, AlertTriangle, Info, Radio, SlidersHorizontal, GitBranch,
+  BellRing, ArrowRight, ClipboardList
 } from "lucide-react";
 
-type Scenario = "normal" | "low-pressure" | "high-temperature" | "high-vibration" | "combined" | "custom";
-type Values = { pressure: number; temperature: number; vibration: number };
-
-const presets: Record<Exclude<Scenario, "custom">, { label: string; short: string; description: string; values: Values }> = {
-  normal: { label: "Nominal operation", short: "NORMAL", description: "All illustrative inputs remain inside the configured demonstration bands.", values: { pressure: 32, temperature: 30, vibration: 120 } },
-  "low-pressure": { label: "Pressure drop", short: "PRESSURE", description: "The simulated tyre pressure has crossed the low-pressure warning threshold.", values: { pressure: 22, temperature: 32, vibration: 180 } },
-  "high-temperature": { label: "Thermal rise", short: "THERMAL", description: "The simulated temperature input has crossed the high-temperature alert threshold.", values: { pressure: 32, temperature: 51, vibration: 190 } },
-  "high-vibration": { label: "Vibration anomaly", short: "VIBRATION", description: "The simulated vibration score is elevated. This is an anomaly flag, not a puncture diagnosis.", values: { pressure: 31, temperature: 34, vibration: 430 } },
-  combined: { label: "Multi-signal anomaly", short: "COMBINED", description: "Multiple illustrative inputs are outside their example operating bands at the same time.", values: { pressure: 21, temperature: 52, vibration: 440 } },
+type Scenario = "nominal" | "pressure" | "thermal" | "vibration" | "combined" | "custom";
+type Inputs = { pressure: number; temperature: number; vibration: number };
+const presets: Record<Exclude<Scenario, "custom">, { title: string; subtitle: string; values: Inputs }> = {
+  nominal: { title: "Nominal operating range", subtitle: "All selected signals remain inside the configured example thresholds.", values: { pressure: 32, temperature: 30, vibration: 120 } },
+  pressure: { title: "Pressure loss", subtitle: "Pressure input falls below the configured lower threshold.", values: { pressure: 22, temperature: 32, vibration: 180 } },
+  thermal: { title: "Temperature rise", subtitle: "Temperature input exceeds the configured alert threshold.", values: { pressure: 32, temperature: 51, vibration: 190 } },
+  vibration: { title: "Vibration anomaly", subtitle: "Vibration index exceeds the configured event threshold.", values: { pressure: 31, temperature: 34, vibration: 430 } },
+  combined: { title: "Combined signal deviation", subtitle: "Multiple inputs cross their configured thresholds simultaneously.", values: { pressure: 21, temperature: 52, vibration: 440 } },
 };
-
 const fmt = (n: number) => n.toLocaleString("en-IN");
+const threshold = { pressureLow: 26, pressureHigh: 38, temperature: 45, vibration: 300 };
+
+function SignalCard({ title, value, unit, min, max, step, detail, flagged, icon: Icon, onChange }: {
+  title: string; value: number; unit: string; min: number; max: number; step: number; detail: string;
+  flagged: boolean; icon: typeof Gauge; onChange: (value: number) => void;
+}) {
+  const percentage = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
+  return <div className="rounded-xl border border-white/[.08] bg-[#0a111b] p-4 sm:p-5">
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center gap-3"><span className="rounded-lg bg-cyan-300/10 p-2.5 text-cyan-200"><Icon size={18}/></span><div><p className="text-xs font-semibold tracking-wide">{title}</p><p className="mt-1 text-[10px] text-slate-500">{detail}</p></div></div>
+      <span className={"rounded-full px-2.5 py-1 text-[9px] font-bold tracking-wider " + (flagged ? "bg-amber-300/10 text-amber-200" : "bg-emerald-300/10 text-emerald-200")}>{flagged ? "THRESHOLD CROSSED" : "IN RANGE"}</span>
+    </div>
+    <div className="mt-5 flex items-baseline gap-2"><strong className="text-3xl font-semibold tabular-nums">{fmt(value)}</strong><span className="text-xs text-slate-500">{unit}</span></div>
+    <input aria-label={title} type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} className="mt-4 w-full cursor-pointer accent-cyan-300"/>
+    <div className="mt-1 flex justify-between text-[9px] text-slate-600"><span>{min} {unit}</span><span>{max} {unit}</span></div>
+    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[.06]"><div className={"h-full rounded-full transition-all " + (flagged ? "bg-amber-300" : "bg-cyan-300")} style={{ width: percentage + "%" }}/></div>
+  </div>;
+}
 
 export default function SimulationLab() {
-  const [scenario, setScenario] = useState<Scenario>("normal");
-  const [values, setValues] = useState<Values>(presets.normal.values);
-  const [showLogic, setShowLogic] = useState(true);
-
+  const [scenario, setScenario] = useState<Scenario>("nominal");
+  const [values, setValues] = useState<Inputs>(presets.nominal.values);
+  const [showRules, setShowRules] = useState(false);
   const flags = useMemo(() => ({
-    low: values.pressure < 26,
-    high: values.pressure > 38,
-    thermal: values.temperature > 45,
-    vibration: values.vibration > 300,
+    lowPressure: values.pressure < threshold.pressureLow,
+    highPressure: values.pressure > threshold.pressureHigh,
+    temperature: values.temperature > threshold.temperature,
+    vibration: values.vibration > threshold.vibration,
   }), [values]);
-  const activeFlags = Object.values(flags).filter(Boolean).length;
-  const overall = activeFlags === 0 ? "NOMINAL" : activeFlags > 1 ? "MULTI-SIGNAL ALERT" : "WARNING";
-  const severity = activeFlags === 0 ? "nominal" : activeFlags > 1 ? "critical" : "warning";
-  const choose = (key: Exclude<Scenario, "custom">) => { setScenario(key); setValues(presets[key].values); };
-  const update = (key: keyof Values, value: number) => { setScenario("custom"); setValues(v => ({ ...v, [key]: value })); };
-  const explanation = scenario === "custom" ? "Custom demonstration inputs are being assessed by the illustrative rule set." : presets[scenario].description;
-  const alerts = [
-    flags.low && "Low pressure threshold crossed",
-    flags.high && "High pressure threshold crossed",
-    flags.thermal && "High temperature threshold crossed",
-    flags.vibration && "Elevated vibration score",
-  ].filter(Boolean) as string[];
-
-  const metrics = [
-    { label: "TYRE PRESSURE", value: values.pressure, unit: "PSI", icon: Gauge, flag: flags.low || flags.high, detail: "Example band 26–38 PSI" },
-    { label: "TEMPERATURE", value: values.temperature, unit: "°C", icon: Thermometer, flag: flags.thermal, detail: "Example alert above 45 °C" },
-    { label: "VIBRATION INDEX", value: values.vibration, unit: "SCORE", icon: Waves, flag: flags.vibration, detail: "Example flag above 300" },
+  const checks = [
+    { key: "pressure", title: "Pressure envelope", detail: "26–38 PSI", crossed: flags.lowPressure || flags.highPressure, reading: values.pressure + " PSI" },
+    { key: "temperature", title: "Thermal threshold", detail: "Alert above 45 °C", crossed: flags.temperature, reading: values.temperature + " °C" },
+    { key: "vibration", title: "Vibration threshold", detail: "Flag above score 300", crossed: flags.vibration, reading: fmt(values.vibration) + " score" },
   ];
+  const crossed = checks.filter(item => item.crossed).length;
+  const status = crossed === 0 ? "WITHIN CONFIGURED RANGE" : crossed === 1 ? "ATTENTION REQUIRED" : "MULTIPLE SIGNAL ALERT";
+  const choose = (key: Exclude<Scenario, "custom">) => { setScenario(key); setValues(presets[key].values); };
+  const update = (key: keyof Inputs, value: number) => { setScenario("custom"); setValues(current => ({ ...current, [key]: value })); };
+  const description = scenario === "custom" ? "Manually adjusted inputs are being evaluated against the same local rule set." : presets[scenario].subtitle;
 
-  return <main className="min-h-screen bg-[#070b11] text-slate-100">
-    <header className="sticky top-0 z-20 border-b border-white/10 bg-[#080d14]/95 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-7">
-        <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-xl border border-cyan-300/25 bg-cyan-300/10 text-cyan-200"><Activity size={21}/></div>
-          <div><p className="text-sm font-bold tracking-[.16em]">PRS <span className="text-cyan-200">ENGINEERING CONSOLE</span></p><p className="text-[9px] tracking-[.2em] text-slate-500">PUNCTURE RESCUE SYSTEM · SCENARIO SIMULATOR</p></div>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="hidden rounded-full border border-amber-300/20 bg-amber-300/[.07] px-3 py-1.5 text-[9px] font-bold tracking-[.15em] text-amber-200 sm:inline-flex">OFFLINE SIMULATION</span>
-          <Link href="/" className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 transition hover:border-cyan-200/40 hover:text-white"><ArrowLeft size={14}/> Live system</Link>
-        </div>
+  return <main className="min-h-screen bg-[#080c12] text-slate-100">
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#080d14]/95 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-3 px-4 py-3 sm:px-7">
+        <div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200"><Activity size={20}/></div><div><p className="text-sm font-bold tracking-[.15em]">PRS <span className="text-cyan-200">ENGINEERING</span></p><p className="text-[9px] tracking-[.18em] text-slate-500">PUNCTURE RESCUE SYSTEM</p></div></div>
+        <div className="flex items-center gap-2"><span className="hidden rounded-full border border-amber-300/20 bg-amber-300/[.07] px-3 py-2 text-[9px] font-bold tracking-wider text-amber-200 sm:inline-flex">ISOLATED SIMULATION</span><Link href="/" className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 transition hover:border-cyan-200/40 hover:text-white"><ArrowLeft size={14}/> Live system</Link></div>
       </div>
     </header>
 
-    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-7">
-      <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div><div className="mb-2 flex items-center gap-2 text-[10px] font-bold tracking-[.22em] text-cyan-200"><span className="h-1.5 w-1.5 rounded-full bg-cyan-300"/> CONTROLLED DEMONSTRATION ENVIRONMENT</div>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Tyre intelligence <span className="text-cyan-200">test bench.</span></h1>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">Explore the proposed PRS monitoring logic, inspect signal states and demonstrate how abnormal inputs could move through the system.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <div className="rounded-lg border border-white/10 bg-white/[.03] px-3 py-2"><p className="text-[9px] tracking-widest text-slate-500">MODE</p><p className="mt-1 text-xs font-semibold text-amber-200">SIMULATION ONLY</p></div>
-          <div className="rounded-lg border border-white/10 bg-white/[.03] px-3 py-2"><p className="text-[9px] tracking-widest text-slate-500">RULE ENGINE</p><p className="mt-1 text-xs font-semibold text-cyan-200">LOCAL / CLIENT-SIDE</p></div>
-        </div>
-      </div>
+    <div className="mx-auto max-w-[1480px] px-4 py-7 sm:px-7">
+      <section className="mb-7 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        <div><p className="mb-2 flex items-center gap-2 text-[10px] font-bold tracking-[.22em] text-cyan-200"><span className="h-1.5 w-1.5 rounded-full bg-cyan-300"/> ENGINEERING / SCENARIO ANALYSIS</p><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Simulation <span className="text-cyan-200">Lab.</span></h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">Explore how PRS evaluates sensor inputs, applies configurable example thresholds and generates a local system assessment. This workspace is isolated from live device telemetry and incident records.</p></div>
+        <button onClick={() => choose("nominal")} className="flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[.03] px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-cyan-200/30"><RotateCcw size={14}/> Reset values</button>
+      </section>
 
-      <section className="mb-5 grid gap-3 md:grid-cols-3">
-        <div className="rounded-xl border border-white/10 bg-[#101925] p-4"><div className="flex items-center justify-between"><span className="text-[10px] tracking-[.16em] text-slate-500">CURRENT SCENARIO</span><CircleDot size={16} className="text-cyan-200"/></div><p className="mt-3 text-lg font-semibold">{scenario === "custom" ? "Custom test" : presets[scenario].label}</p><p className="mt-1 text-xs text-slate-500">Selectable test condition</p></div>
-        <div className="rounded-xl border border-white/10 bg-[#101925] p-4"><div className="flex items-center justify-between"><span className="text-[10px] tracking-[.16em] text-slate-500">SIGNALS OUT OF BAND</span><Activity size={16} className="text-cyan-200"/></div><p className="mt-3 text-2xl font-semibold tabular-nums">{activeFlags}<span className="ml-2 text-xs font-normal text-slate-500">/ 4 checks</span></p><p className="mt-1 text-xs text-slate-500">Calculated from current simulated inputs</p></div>
-        <div className={"rounded-xl border p-4 " + (severity === "nominal" ? "border-emerald-300/20 bg-emerald-300/[.05]" : "border-amber-300/20 bg-amber-300/[.05]")}><div className="flex items-center justify-between"><span className="text-[10px] tracking-[.16em] text-slate-500">RULE ENGINE ASSESSMENT</span>{severity === "nominal" ? <CheckCircle2 size={16} className="text-emerald-200"/> : <ShieldAlert size={16} className="text-amber-200"/>}</div><p className={"mt-3 text-lg font-bold " + (severity === "nominal" ? "text-emerald-200" : "text-amber-200")}>{overall}</p><p className="mt-1 text-xs text-slate-500">Illustrative logic · not a safety decision</p></div>
+      <section className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-xl border border-white/10 bg-[#101925] p-4"><p className="text-[9px] font-bold tracking-[.17em] text-slate-500">ACTIVE SCENARIO</p><p className="mt-3 text-base font-semibold">{scenario === "custom" ? "Custom inputs" : presets[scenario].title}</p><p className="mt-1 text-[10px] text-slate-500">Local signal configuration</p></div>
+        <div className="rounded-xl border border-white/10 bg-[#101925] p-4"><p className="text-[9px] font-bold tracking-[.17em] text-slate-500">THRESHOLDS CROSSED</p><p className="mt-3 text-2xl font-semibold tabular-nums">{crossed}<span className="ml-2 text-xs font-normal text-slate-500">/ 3 signal groups</span></p><p className="mt-1 text-[10px] text-slate-500">Calculated from current inputs</p></div>
+        <div className={"rounded-xl border p-4 " + (crossed ? "border-amber-300/20 bg-amber-300/[.05]" : "border-emerald-300/20 bg-emerald-300/[.04]")}><p className="text-[9px] font-bold tracking-[.17em] text-slate-500">RULE ENGINE STATUS</p><p className={"mt-3 text-base font-bold " + (crossed ? "text-amber-200" : "text-emerald-200")}>{status}</p><p className="mt-1 text-[10px] text-slate-500">Illustrative rules · not a safety decision</p></div>
+        <div className="rounded-xl border border-white/10 bg-[#101925] p-4"><p className="text-[9px] font-bold tracking-[.17em] text-slate-500">EXECUTION SCOPE</p><p className="mt-3 text-base font-semibold text-cyan-100">Browser only</p><p className="mt-1 text-[10px] text-slate-500">No live device or cloud writes</p></div>
       </section>
 
       <section className="mb-5 rounded-2xl border border-white/10 bg-[#0e1621] p-4 sm:p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] tracking-[.18em] text-slate-500">01 / SCENARIO LIBRARY</p><h2 className="mt-1 text-base font-semibold">Select a test sequence</h2></div><button onClick={() => choose("normal")} className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:border-cyan-200/30"><RotateCcw size={13}/> Reset bench</button></div>
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-          {(Object.keys(presets) as Array<Exclude<Scenario, "custom">>).map((key, i) => <button key={key} onClick={() => choose(key)} className={"group rounded-xl border p-3 text-left transition-all " + (scenario === key ? "border-cyan-300/50 bg-cyan-300/[.09] shadow-[inset_0_0_24px_rgba(34,211,238,.05)]" : "border-white/[.08] bg-[#080e16] hover:border-white/20")}>
-            <div className="flex items-center justify-between"><span className="text-[9px] font-bold tracking-widest text-slate-500">TEST 0{i+1}</span><span className={"h-2 w-2 rounded-full " + (scenario === key ? "bg-cyan-200 shadow-[0_0_10px_rgba(103,232,249,.8)]" : "bg-slate-700")}/></div>
-            <p className="mt-3 text-sm font-semibold">{presets[key].label}</p><p className="mt-1 min-h-9 text-[11px] leading-4 text-slate-500">{presets[key].description}</p>
-            <div className="mt-3 flex items-center gap-1 text-[9px] font-bold tracking-wider text-cyan-200">LOAD TEST <ArrowRight size={11}/></div>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-bold tracking-[.18em] text-slate-500">01 / SCENARIO LIBRARY</p><h2 className="mt-1 text-base font-semibold">Choose an operating condition</h2></div><p className="text-[10px] text-slate-500">Selecting a scenario updates all signal controls</p></div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {(Object.keys(presets) as Array<Exclude<Scenario, "custom">>).map((key, index) => <button key={key} onClick={() => choose(key)} aria-pressed={scenario === key} className={"rounded-xl border p-4 text-left transition-all focus:outline-none focus:ring-2 focus:ring-cyan-300/50 " + (scenario === key ? "border-cyan-300/50 bg-cyan-300/[.08]" : "border-white/[.08] bg-[#090f18] hover:border-white/20")}>
+            <div className="flex items-center justify-between"><span className="text-[9px] font-bold tracking-widest text-slate-500">SCENARIO 0{index + 1}</span><span className={"h-2 w-2 rounded-full " + (scenario === key ? "bg-cyan-200 shadow-[0_0_10px_rgba(103,232,249,.8)]" : "bg-slate-700")}/></div>
+            <p className="mt-4 text-sm font-semibold">{presets[key].title}</p><p className="mt-2 min-h-10 text-[10px] leading-5 text-slate-500">{presets[key].subtitle}</p><span className="mt-3 inline-flex items-center gap-1 text-[9px] font-bold tracking-wider text-cyan-200">APPLY SCENARIO <ArrowRight size={11}/></span>
           </button>)}
         </div>
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(390px,.95fr)]">
+      <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
         <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#0e1621]">
-          <div className="flex items-center justify-between border-b border-white/[.08] px-5 py-4"><div><p className="text-[10px] tracking-[.18em] text-slate-500">02 / INPUT STIMULUS</p><h2 className="mt-1 text-base font-semibold">Sensor signal workbench</h2></div><span className="rounded-md border border-cyan-300/20 bg-cyan-300/[.06] px-2 py-1 text-[9px] font-semibold tracking-wider text-cyan-200">MANUAL CONTROL</span></div>
-          <div className="grid gap-4 p-5 lg:grid-cols-[190px_minmax(0,1fr)]">
-            <div className="flex flex-col items-center justify-center rounded-xl border border-white/[.07] bg-[#080e16] p-4">
-              <div className={"relative grid h-36 w-36 place-items-center rounded-full border-[13px] " + (activeFlags ? "border-amber-300/50" : "border-cyan-300/35")} style={{boxShadow: activeFlags ? "0 0 35px rgba(251,191,36,.10), inset 0 0 25px rgba(251,191,36,.06)" : "0 0 35px rgba(34,211,238,.10), inset 0 0 25px rgba(34,211,238,.06)"}}>
-                <div className="absolute inset-2 rounded-full border border-dashed border-white/15"/>
-                <div className="text-center"><Gauge size={25} className="mx-auto text-cyan-200"/><p className="mt-2 text-[9px] tracking-widest text-slate-500">TYRE MODEL</p><p className="mt-1 text-lg font-bold">{values.pressure}<span className="ml-1 text-[9px] font-normal text-slate-500">PSI</span></p></div>
-              </div>
-              <p className="mt-4 text-[9px] font-bold tracking-[.15em] text-slate-500">VIRTUAL SENSOR FEED</p><p className="mt-1 text-center text-[10px] text-slate-600">Illustrative visualisation</p>
-            </div>
-            <div className="space-y-5">
-              {metrics.map(({label,value,unit,icon:Icon,flag,detail}) => <div key={label}>
-                <div className="mb-2 flex items-center justify-between gap-3"><label className="flex items-center gap-2 text-xs font-semibold tracking-wide"><Icon size={15} className="text-cyan-200"/>{label}</label><div className="flex items-baseline gap-1"><strong className="text-xl tabular-nums">{fmt(value)}</strong><span className="text-[10px] text-slate-500">{unit}</span><span className={"ml-2 rounded px-2 py-1 text-[8px] font-bold tracking-wider " + (flag ? "bg-amber-300/10 text-amber-200" : "bg-emerald-300/10 text-emerald-200")}>{flag ? "OUT OF BAND" : "IN BAND"}</span></div></div>
-                <input aria-label={label} type="range" min={label === "TYRE PRESSURE" ? 15 : label === "TEMPERATURE" ? 15 : 0} max={label === "TYRE PRESSURE" ? 45 : label === "TEMPERATURE" ? 80 : 600} step={label === "VIBRATION INDEX" ? 10 : 1} value={value} onChange={e => update(label === "TYRE PRESSURE" ? "pressure" : label === "TEMPERATURE" ? "temperature" : "vibration", Number(e.target.value))} className="w-full accent-cyan-300"/>
-                <div className="mt-1 flex justify-between text-[9px] text-slate-600"><span>{label === "TYRE PRESSURE" ? "15 PSI" : label === "TEMPERATURE" ? "15 °C" : "0"}</span><span>{detail}</span><span>{label === "TYRE PRESSURE" ? "45 PSI" : label === "TEMPERATURE" ? "80 °C" : "600"}</span></div>
-              </div>)}
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[.08] px-5 py-4"><div><p className="text-[10px] font-bold tracking-[.18em] text-slate-500">02 / SENSOR INPUTS</p><h2 className="mt-1 text-base font-semibold">Signal control panel</h2></div><span className="flex items-center gap-1.5 rounded-full border border-cyan-300/20 bg-cyan-300/[.06] px-3 py-1.5 text-[9px] font-bold tracking-wider text-cyan-200"><SlidersHorizontal size={12}/> MANUAL ADJUSTMENT</span></div>
+          <div className="space-y-3 p-4 sm:p-5">
+            <SignalCard title="Tyre pressure" value={values.pressure} unit="PSI" min={15} max={45} step={1} detail="Example operating band: 26–38 PSI" flagged={flags.lowPressure || flags.highPressure} icon={Gauge} onChange={value => update("pressure", value)}/>
+            <SignalCard title="Temperature" value={values.temperature} unit="°C" min={15} max={80} step={1} detail="Example alert threshold: above 45 °C" flagged={flags.temperature} icon={Thermometer} onChange={value => update("temperature", value)}/>
+            <SignalCard title="Vibration index" value={values.vibration} unit="score" min={0} max={600} step={5} detail="Example event threshold: above 300" flagged={flags.vibration} icon={Waves} onChange={value => update("vibration", value)}/>
           </div>
-          <div className="border-t border-white/[.08] bg-black/10 px-5 py-3 text-[10px] leading-5 text-slate-500"><Info size={12} className="mr-1 inline text-cyan-200"/> Adjusting any control changes the test to CUSTOM. All inputs on this page are generated locally and are not readings from connected hardware.</div>
+          <div className="flex items-start gap-2 border-t border-white/[.08] bg-black/10 px-5 py-4 text-[10px] leading-5 text-slate-500"><Info size={14} className="mt-0.5 shrink-0 text-cyan-200"/> These values are generated locally for scenario analysis. They do not represent measurements from the connected ESP8266, DS18B20 or a physical pressure sensor.</div>
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#0e1621]">
-          <div className="flex items-center justify-between border-b border-white/[.08] px-5 py-4"><div><p className="text-[10px] tracking-[.18em] text-slate-500">03 / DECISION OUTPUT</p><h2 className="mt-1 text-base font-semibold">System response analysis</h2></div><span className={"rounded-full border px-3 py-1.5 text-[9px] font-bold tracking-widest " + (activeFlags ? "border-amber-300/25 bg-amber-300/10 text-amber-200" : "border-emerald-300/25 bg-emerald-300/10 text-emerald-200")}>{activeFlags ? "ATTENTION" : "NOMINAL"}</span></div>
+          <div className="border-b border-white/[.08] px-5 py-4"><p className="text-[10px] font-bold tracking-[.18em] text-slate-500">03 / EVALUATION</p><h2 className="mt-1 text-base font-semibold">Rule engine assessment</h2></div>
           <div className="p-5">
-            <div className={"rounded-xl border p-4 " + (activeFlags ? "border-amber-300/20 bg-amber-300/[.05]" : "border-emerald-300/20 bg-emerald-300/[.04]")}><div className="flex items-center gap-2">{activeFlags ? <TriangleAlert size={17} className="text-amber-200"/> : <CheckCircle2 size={17} className="text-emerald-200"/>}<span className="text-[9px] font-bold tracking-[.18em] text-slate-500">OVERALL ASSESSMENT</span></div><p className={"mt-3 text-2xl font-bold tracking-tight " + (activeFlags ? "text-amber-200" : "text-emerald-200")}>{overall}</p><p className="mt-2 text-xs leading-5 text-slate-400">{explanation}</p></div>
-            <div className="mt-4 space-y-2">
-              {[{name:"Pressure envelope",detail:"Below 26 / above 38 PSI",bad:flags.low||flags.high},{name:"Thermal threshold",detail:"Above 45 °C",bad:flags.thermal},{name:"Vibration threshold",detail:"Above score 300",bad:flags.vibration}].map(item => <div key={item.name} className="flex items-center justify-between rounded-lg border border-white/[.07] bg-[#080e16] px-3 py-3"><div><p className="text-xs font-medium">{item.name}</p><p className="mt-1 text-[9px] text-slate-600">{item.detail}</p></div><span className={"text-[9px] font-bold tracking-wider " + (item.bad ? "text-amber-200" : "text-emerald-200")}>{item.bad ? "THRESHOLD CROSSED" : "WITHIN BAND"}</span></div>)}
-            </div>
-            <div className="mt-4 rounded-xl border border-white/[.08] bg-[#080e16] p-4"><div className="flex items-center justify-between"><div className="flex items-center gap-2"><BellRing size={15} className={activeFlags ? "text-amber-200" : "text-slate-500"}/><p className="text-xs font-semibold">Generated response</p></div><span className="text-[8px] tracking-widest text-slate-600">LOCAL ONLY</span></div>
-              {alerts.length ? <ul className="mt-3 space-y-2">{alerts.map(a => <li key={a} className="flex items-center gap-2 text-[11px] text-amber-100"><span className="h-1.5 w-1.5 rounded-full bg-amber-300"/>{a}</li>)}</ul> : <p className="mt-3 text-[11px] text-emerald-200">No illustrative warning conditions generated.</p>}
-              <p className="mt-3 text-[9px] leading-4 text-slate-600">This is a rule-based concept demonstration. It does not send a driver notification, create a real incident or diagnose a puncture.</p>
-            </div>
+            <div className={"rounded-xl border p-4 " + (crossed ? "border-amber-300/25 bg-amber-300/[.06]" : "border-emerald-300/20 bg-emerald-300/[.04]")}><div className="flex items-center gap-2">{crossed ? <AlertTriangle size={17} className="text-amber-200"/> : <CheckCircle2 size={17} className="text-emerald-200"/>}<span className="text-[9px] font-bold tracking-[.18em] text-slate-500">CURRENT ASSESSMENT</span></div><p className={"mt-3 text-xl font-bold " + (crossed ? "text-amber-200" : "text-emerald-200")}>{status}</p><p className="mt-2 text-xs leading-5 text-slate-400">{description}</p></div>
+            <div className="mt-4 space-y-2">{checks.map(item => <div key={item.key} className="flex items-center justify-between gap-3 rounded-lg border border-white/[.07] bg-[#090f18] px-3 py-3"><div className="min-w-0"><p className="text-xs font-semibold">{item.title}</p><p className="mt-1 text-[10px] text-slate-500">{item.detail} · Current: {item.reading}</p></div><span className={"shrink-0 text-[9px] font-bold tracking-wider " + (item.crossed ? "text-amber-200" : "text-emerald-200")}>{item.crossed ? "CROSSED" : "CLEAR"}</span></div>)}</div>
+            <div className="mt-4 rounded-xl border border-white/[.08] bg-[#090f18] p-4"><div className="flex items-center gap-2"><BellRing size={15} className={crossed ? "text-amber-200" : "text-slate-500"}/><p className="text-xs font-semibold">Generated local response</p></div>{crossed ? <ul className="mt-3 space-y-2">{checks.filter(item => item.crossed).map(item => <li key={item.key} className="flex items-center gap-2 text-[11px] text-amber-100"><span className="h-1.5 w-1.5 rounded-full bg-amber-300"/>{item.title}: configured threshold crossed</li>)}</ul> : <p className="mt-3 text-[11px] text-emerald-200">No configured warning condition is active.</p>}<p className="mt-3 text-[10px] leading-5 text-slate-500">The local assessment does not create an incident, send a notification or confirm a puncture.</p></div>
           </div>
         </section>
       </div>
 
       <section className="mt-5 rounded-2xl border border-white/10 bg-[#0e1621] p-5">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] tracking-[.18em] text-slate-500">04 / PROPOSED SYSTEM ARCHITECTURE</p><h2 className="mt-1 text-base font-semibold">From sensor input to driver awareness</h2></div><span className="text-[9px] tracking-widest text-slate-600">CONCEPTUAL DATA FLOW</span></div>
-        <div className="grid gap-2 md:grid-cols-5">
-          {[{n:"01",title:"Sensing layer",desc:"MPU vibration · GPS · DS18B20 · OLED",icon:Radio,state:"Live hardware inputs; pressure simulated"},{n:"02",title:"ESP8266 node",desc:"Read signals and package telemetry",icon:Cpu,state:"Live prototype node"},{n:"03",title:"Cloud gateway",desc:"Authenticated telemetry endpoint",icon:Cloud,state:"Live data path"},{n:"04",title:"Assessment logic",desc:"Evaluate configured conditions",icon:Zap,state:"Concept under test"},{n:"05",title:"Driver awareness",desc:"Dashboard and alert presentation",icon:BellRing,state:"Dashboard available"}].map((item,i) => <div key={item.n} className="relative rounded-xl border border-white/[.08] bg-[#080e16] p-3"><div className="flex items-center justify-between"><span className="text-[9px] font-bold tracking-widest text-cyan-200">{item.n}</span><item.icon size={16} className="text-slate-400"/></div><p className="mt-3 text-xs font-semibold">{item.title}</p><p className="mt-1 min-h-8 text-[10px] leading-4 text-slate-500">{item.desc}</p><p className="mt-3 border-t border-white/[.07] pt-2 text-[9px] text-slate-600">{item.state}</p>{i < 4 && <ArrowRight size={13} className="absolute -right-[10px] top-1/2 z-10 hidden -translate-y-1/2 text-cyan-200 md:block"/>}</div>)}
-        </div>
-        <p className="mt-3 text-[10px] leading-5 text-slate-600">Architecture view distinguishes current prototype capabilities from planned or unvalidated stages. The simulator does not imply that every sensing input or automated response is already implemented.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] font-bold tracking-[.18em] text-slate-500">04 / PROCESS FLOW</p><h2 className="mt-1 text-base font-semibold">How PRS evaluates a signal</h2></div><button onClick={() => setShowRules(value => !value)} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-semibold text-cyan-100 hover:border-cyan-200/30">{showRules ? "Hide" : "View"} threshold details</button></div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[{n:"01",title:"Signal input",desc:"Sensor values enter the evaluation layer.",icon:Radio},{n:"02",title:"Threshold check",desc:"Each input is compared with its configured range.",icon:SlidersHorizontal},{n:"03",title:"Condition assessment",desc:"Crossed conditions are grouped into a status.",icon:GitBranch},{n:"04",title:"System response",desc:"A local assessment is presented to the operator.",icon:BellRing}].map((item,index) => <div key={item.n} className="relative rounded-xl border border-white/[.08] bg-[#090f18] p-4"><div className="flex items-center justify-between"><span className="text-[9px] font-bold tracking-widest text-cyan-200">{item.n}</span><item.icon size={17} className="text-slate-400"/></div><p className="mt-3 text-sm font-semibold">{item.title}</p><p className="mt-1 text-[10px] leading-5 text-slate-500">{item.desc}</p>{index < 3 && <ArrowRight size={13} className="absolute -right-2 top-1/2 hidden -translate-y-1/2 text-cyan-200 lg:block"/>}</div>)}</div>
+        {showRules && <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[{label:"Low pressure",value:"Below 26 PSI"},{label:"High pressure",value:"Above 38 PSI"},{label:"Temperature",value:"Above 45 °C"},{label:"Vibration",value:"Above 300 score"}].map(rule => <div key={rule.label} className="rounded-lg border border-white/[.08] bg-black/20 p-3"><p className="text-[9px] uppercase tracking-wider text-slate-500">{rule.label}</p><p className="mt-2 text-sm font-semibold">{rule.value}</p></div>)}</div>}
       </section>
 
-      <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div className="rounded-2xl border border-white/10 bg-[#0e1621] p-5"><div className="flex items-center gap-2"><MapPin size={16} className="text-cyan-200"/><h2 className="text-sm font-semibold">Live prototype vs. simulation</h2></div><div className="mt-4 space-y-3"><div className="flex items-start gap-3"><span className="mt-1 h-2 w-2 rounded-full bg-emerald-300"/><div><p className="text-xs font-semibold">Live device path</p><p className="mt-1 text-[10px] leading-5 text-slate-500">ESP8266 vibration telemetry, GPS fix and cloud dashboard are demonstrated separately on the Live System page.</p></div></div><div className="flex items-start gap-3"><span className="mt-1 h-2 w-2 rounded-full bg-amber-300"/><div><p className="text-xs font-semibold">Hardware integration status</p><p className="mt-1 text-[10px] leading-5 text-slate-500">DS18B20 temperature probe and SSD1306 OLED are integrated into the live device firmware. Tyre pressure remains simulated because a physical pressure sensor interface is not installed.</p></div></div><div className="flex items-start gap-3"><span className="mt-1 h-2 w-2 rounded-full bg-cyan-300"/><div><p className="text-xs font-semibold">Isolated scenario testing</p><p className="mt-1 text-[10px] leading-5 text-slate-500">This page demonstrates how example inputs could be evaluated without writing to live telemetry or incident history.</p></div></div></div></div>
-        <div className="rounded-2xl border border-amber-300/15 bg-amber-300/[.035] p-5"><div className="flex items-center gap-2"><ShieldAlert size={16} className="text-amber-200"/><h2 className="text-sm font-semibold">Engineering & safety note</h2></div><p className="mt-3 text-[11px] leading-6 text-slate-400">All displayed pressure, temperature and vibration values are illustrative software inputs. Thresholds are example settings only, not experimentally validated tyre limits. Vibration alerts are not puncture confirmation. This academic prototype is not certified for road-safety decisions.</p><button onClick={() => setShowLogic(v => !v)} className="mt-3 text-[10px] font-semibold tracking-wider text-cyan-200 hover:text-white">{showLogic ? "HIDE" : "VIEW"} RULE SET DETAILS</button>{showLogic && <div className="mt-3 grid grid-cols-2 gap-2 text-[10px]"><div className="rounded-lg bg-black/20 p-2"><span className="text-slate-500">LOW PRESSURE</span><p className="mt-1 font-semibold">Below 26 PSI</p></div><div className="rounded-lg bg-black/20 p-2"><span className="text-slate-500">HIGH PRESSURE</span><p className="mt-1 font-semibold">Above 38 PSI</p></div><div className="rounded-lg bg-black/20 p-2"><span className="text-slate-500">HIGH TEMP</span><p className="mt-1 font-semibold">Above 45 °C</p></div><div className="rounded-lg bg-black/20 p-2"><span className="text-slate-500">VIBRATION</span><p className="mt-1 font-semibold">Above score 300</p></div></div>}</div>
+      <section className="mt-5 grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-white/10 bg-[#0e1621] p-5"><div className="flex items-center gap-2"><ClipboardList size={17} className="text-cyan-200"/><h2 className="text-sm font-semibold">Simulation workspace boundaries</h2></div><ul className="mt-4 space-y-3 text-[11px] leading-5 text-slate-400"><li>• All controls on this page are isolated local inputs.</li><li>• No values are written to the live telemetry store or incident history.</li><li>• Pressure remains simulated until a physical pressure sensor interface is integrated.</li><li>• Temperature and vibration values here are scenario inputs, not live sensor readings.</li></ul></div>
+        <div className="rounded-2xl border border-amber-300/15 bg-amber-300/[.035] p-5"><div className="flex items-center gap-2"><ShieldAlert size={17} className="text-amber-200"/><h2 className="text-sm font-semibold">Engineering note</h2></div><p className="mt-3 text-[11px] leading-6 text-slate-400">Thresholds are example configuration values and have not been established through formal tyre testing. Vibration anomalies are not puncture confirmation. PRS is an academic prototype and is not certified for road-safety decisions.</p></div>
       </section>
-
-      <footer className="flex flex-col justify-between gap-2 py-7 text-[9px] tracking-wider text-slate-600 sm:flex-row"><span>PRS · PUNCTURE RESCUE SYSTEM / ENGINEERING CONSOLE</span><span>ISOLATED TEST INPUTS ONLY · NOT FOR SAFETY DECISIONS</span></footer>
+      <footer className="flex flex-col justify-between gap-2 py-7 text-[9px] tracking-wider text-slate-600 sm:flex-row"><span>PRS · PUNCTURE RESCUE SYSTEM / ENGINEERING CONSOLE</span><span>LOCAL SCENARIO INPUTS · LIVE DEVICE DATA REMAINS SEPARATE</span></footer>
     </div>
   </main>;
 }
